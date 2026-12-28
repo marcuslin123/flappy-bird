@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wildwing • River Run</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Flight;src:url(title.woff2)}
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#155459 url(lagoon.jpg) center/cover;color:#fff;font: bold 16px Arial,sans-serif;overflow:hidden;touch-action:none;height:100dvh}
+canvas,main{position:absolute;inset:0;width:100%;height:100%}
+main{text-align:center;pointer-events:none;text-shadow:0 2px 6px #002b35aa}
+header,nav,.best,button,.action{display:flex;align-items:center}
+header{position:absolute;top:max(env(safe-area-inset-top),4vh);left:3.4vw;right:3.4vw;justify-content:space-between}
+nav{gap:10px}
+.best,button{height:46px;border-radius:40px;background:#062e38a8;border:1px solid #ffffff55;backdrop-filter:blur(12px);gap:10px;justify-content:center;color:white}
+.best{padding:0 18px;font-size:12px;letter-spacing:1.5px}
+.best b{font-size:21px;letter-spacing:0}
+button{width:46px;pointer-events:auto;cursor:pointer;transition:transform .15s}
+button:hover{transform:scale(1.07)}
+button:active{transform:scale(.95)}
+svg{width:22px;height:22px;fill:currentColor}
+.best svg,em{color:#ffda43}
+h1,#score{position:absolute;left:0;right:0;margin:0;font: min(19vw,18vh)/1 Flight;transform:rotate(-4deg);text-shadow:0 .035em #104447,0 .065em #092e31,0 .09em .15em #00233199;color:#fffef0;top:13%;letter-spacing:-.025em}
+em{font-style:normal}
+.action{position:absolute;bottom:8%;left:0;right:0;flex-direction:column;gap:22px}
+#play{width:clamp(184px,25vh,250px);height:clamp(52px,8vh,78px);background:linear-gradient(#ffe86b,#ffbd17);box-shadow:inset 0 2px #fff8ac,0 5px #d67b08,0 9px 18px #05292866;color:#142f2f;border:0;font:clamp(26px,4vh,40px) Flight;letter-spacing:1px}
+small{font-size:13px;letter-spacing:.4px;text-shadow:0 1px 4px #001c23,0 2px 10px #001c23}
+#score{top:3%;font-size:10vh;transform:none}
+[hidden]{display:none!important}
+@media(max-aspect-ratio:1/1){h1{top:20%;font-size:21vw}.action{bottom:13%}nav{gap:5px}.best{padding:0 12px;gap:7px}}
+@media(max-height:500px){header{top:2%}.action{bottom:4%;gap:10px}h1{top:8%}#play{height:40px;width:150px}#score{font-size:14vh}}
+</style>
+<main>
+<header><div class="best"><svg viewBox="0 0 24 24"><path d="M5 2h14v2h4v3q0 6-7 7l-3 2v3h4v3H7v-3h4v-3l-3-2Q1 13 1 7V4h4zm0 4H3q0 4 3.5 5zm14 0-1.5 5Q21 10 21 6z" fill-rule="evenodd"/></svg>BEST <b id="best">0</b></div>
+<nav><button id="sound" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path id="wave" stroke="white" stroke-width="2" fill="none" d="M15 8q4 4 0 8M18 5q7 7 0 14"/></svg></button>
+<button id="pause" hidden aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg></button>
+<button id="full" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path stroke="white" stroke-width="2.5" fill="none" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></nav></header>
+<h1>WILD<em>WING</em></h1><div id="score" hidden>0</div>
+<div class="action"><button id="play"><svg viewBox="0 0 24 24"><path d="M5 3Q5 1 7 2L22 11Q23 12 22 13L7 22Q5 23 5 21Z"/></svg><span>PLAY</span></button><small>Tap or press Space to flap</small></div>
+</main>
+<script src="game.js" defer></script>
+</html>

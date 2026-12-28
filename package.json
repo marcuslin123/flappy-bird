@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "three": "^0.188.0"
+  },
+  "scripts": {
+    "build": "esbuild flight.js --bundle --minify --outfile=game.js"
+  }
+}
