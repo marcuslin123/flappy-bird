@@ -2,6 +2,7 @@ import * as T from 'three'
 import {fledgling} from './bird.js'
 import {landscape,climate} from './river.js'
 import {horizon} from './sky.js'
+import {impactEffects} from './impact.js'
 import {river} from './water.js'
 const $=s=>document.querySelector(s), pi=Math.PI, rand=Math.random, sin=Math.sin, cos=Math.cos
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
@@ -16,11 +17,24 @@ function texture(path){
 }
 const lagoon=texture('lagoon.jpg'), atlas=texture('horizons.webp')
 scene.fog=new T.FogExp2(0xc6e1ce,.025)
-scene.add(new T.HemisphereLight(0xfffbea,0xffcd96,1.52))
+const fill=new T.HemisphereLight(0xfffbea,0xffcd96,1.42)
+scene.add(fill)
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+renderer.shadowMap.autoUpdate=false
 const sun=new T.DirectionalLight(0xfff2ca,2.25)
-sun.position.set(-6,9,-4);scene.add(sun)
+sun.castShadow=true
+sun.shadow.mapSize.set(1536,1536)
+Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:.5,far:65})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.normalBias=.035;sun.shadow.bias=-.00032;sun.shadow.radius=2
+sun.target.position.set(0,2,-8)
+scene.add(sun,sun.target)
 const drawSky=horizon(scene,lagoon,atlas)
-const {bird,wings}=fledgling(scene,texture('primary.webp'),texture('down.webp'))
+const primary=texture('primary.webp')
+const {bird,pose}=fledgling(scene,primary,texture('down.webp'))
+const impact=impactEffects(scene,primary)
+let fall=null,run=0
 // Glossy enamel and recessed, dark pipe interiors
 lagoon.mapping=T.EquirectangularReflectionMapping
 const enamel=new T.MeshStandardMaterial({color:0x19bb46,roughness:.23,metalness:.27,envMap:lagoon,envMapIntensity:1.35})
@@ -40,7 +54,7 @@ const gates=Array.from({length:7},()=>{
  let gate=group(scene)
  for(let sign of [-1,1]){
   let pipe=group(gate);if(sign===1)pipe.rotation.z=pi
-  mesh(pipe,tube,enamel);mesh(pipe,hole,inside)
+  const shell=mesh(pipe,tube,enamel);shell.castShadow=shell.receiveShadow=true;mesh(pipe,hole,inside)
  }
  return gate
 })
@@ -75,7 +89,9 @@ granite.onBeforeCompile=s=>{
  `)
 }
 granite.clippingPlanes=enamel.clippingPlanes
-const drawBanks=landscape(scene,texture('branch.webp'),texture('palm.webp'),granite,stone)
+const drawBanks=landscape(scene,texture('branch.webp'),texture('palm.webp'),granite,stone,{
+ willow:texture('willow.webp'),canopy:texture('canopy.webp'),banana:texture('banana.webp'),flowers:texture('flowers.webp')
+})
 // Cascades at intervals along the banks.
 const cascades=[-1,1,-1,1].map((side,i)=>{
  const fall=mesh(scene,new T.PlaneGeometry(3.4,7,24,24),new T.ShaderMaterial({
@@ -110,7 +126,7 @@ for(let i=0;i<dust.length;i+=3){
 dustGeo.setAttribute('position',new T.BufferAttribute(dust,3))
 const pollen=new T.Points(dustGeo,new T.PointsMaterial({color:0xfff4af,size:.038,transparent:true,opacity:.83}))
 scene.add(pollen)
-let mode='menu',y=4,v=0,score=0,best=0,elapsed=0,distance=0,lastFlap=0,muted=false,audio,ended=0
+let mode='menu',y=4,v=0,score=0,best=0,elapsed=0,distance=0,lastFlap=0,muted=false,audio
 try{best=Number(localStorage.wildwing||0)}catch{}
 $('#best').textContent=best
 function sound(freq,end,duration,volume=.06){
@@ -149,21 +165,54 @@ function nextHeight(h){
  return h+(up?step:-step)
 }
 function flap(){
- if(mode==='over'&&performance.now()-ended<380)return
+ if(mode==='fall')return
  audio??=new AudioContext();if(audio.state==='suspended')audio.resume()
  if(mode==='paused'){state('fly');return}
  if(mode!=='fly'){
-  score=0;distance=0;y=4;$('#score').textContent=0
+  if(mode==='over')run++
+  fall=null;score=0;distance=0;y=4;$('#score').textContent=0
   let h=4.2;previousGap=0
   gates.forEach((g,i)=>{setGate(g,-15-i*13,h);h=nextHeight(h)})
   state('fly')
  }
  v=5.6;lastFlap=elapsed;sound(320,116,.13,.035)
 }
-function crash(){
- ended=performance.now();state('over');sound(146,27,.48,.17)
+function crash(gate){
+ const pipe=!!gate
+ fall={age:0,wet:-1,x:0,z:0,height:y,pipe,side:rand()<.5?-1:1,
+  rim:pipe&&y<gate.position.y?gate.position.y-gate.userData.half+.25:0,
+  contact:gate?.position.z??-2}
+ mode='fall';$('#pause').hidden=true
+ v=pipe&&y<gate.position.y?2.25:-1.3
+ if(pipe)sound(164,31,.36,.2)
+}
+function tumble(dt){
+ fall.age+=dt
+ const {age,side,pipe,contact}=fall
+ if(fall.wet<0){
+  // Brief impact compression followed by rebound away from the pipe.
+  const t=Math.max(0,age-(pipe?.065:0))
+  if(pipe){
+   const glance=contact>-.94?1.31:.34
+   fall.x=side*glance*(1-Math.exp(-6*t))
+   fall.z=(contact>0?-.42:.82)*(1-Math.exp(-5*t))
+   if(!t)return
+  }
+  v-=16*dt;y+=v*dt
+  if(fall.rim&&contact>-.94&&Math.hypot(fall.x,fall.z-contact)<1.12){
+   y=Math.max(y,fall.rim)
+  }
+  if(y<.18){
+   fall.wet=0;y=.18;v=0;sound(430,48,.32,.1)
+  }
+ }else{
+  fall.wet+=dt
+  y=.12-.21*Math.sin(fall.wet*10)*Math.exp(-3*fall.wet)
+  if(fall.wet>.47&&mode==='fall'){state('over')}
+ }
 }
 function update(dt){
+ if(fall){if(fall.wet<2)tumble(dt);return}
  const move=dt*(mode==='fly'?Math.min(13,9+score*.12):mode==='menu'? .42:0)
  distance+=move
  for(let i=2;i<dust.length;i+=3){dust[i]+=move;if(dust[i]>5)dust[i]-=38}
@@ -174,7 +223,7 @@ function update(dt){
  for(let g of gates){
   g.position.z+=move
   let z=g.position.z
-  if(Math.abs(z)<1.15&&Math.abs(y-g.position.y)>g.userData.half-.26)return crash()
+  if(Math.abs(z)<1.15&&Math.abs(y-g.position.y)>g.userData.half-.26)return crash(g)
   if(z>=1.15&&!g.userData.passed){
    g.userData.passed=true;$('#score').textContent=++score;sound(740,1450,.21)
    if(score>best){$('#best').textContent=best=score;try{localStorage.wildwing=best}catch{}}
@@ -217,11 +266,25 @@ function render(now){
  }
  let dt=Math.min(.08,(now-last)/1000);last=now
  
- if(mode!=='paused')elapsed+=dt
+ const frameTime=mode==='paused'?0:dt
+ elapsed+=frameTime
  while(dt>0){let step=Math.min(dt,.01);update(step);dt-=step}
  const menu=mode==='menu',t=elapsed,aspect=cam.aspect
  cam.position.set(0,menu?4.4:2.82+y*.61,menu?4.45:5.55)
- cam.rotation.x=menu?-.13:-.103
+ cam.rotation.set(menu?-.13:-.103,0,0)
+ if(fall){
+  const blend=T.MathUtils.smoothstep(fall.age,0,.54)
+  const shake=fall.pipe?.08*Math.exp(-11*fall.age)*sin(fall.age*71):0
+  cam.position.x=fall.side*blend*2.08+shake
+  cam.position.y+=shake
+  cam.position.z+=blend*.53
+  const aim=new T.Vector3(fall.x,y+.28,fall.z).sub(cam.position)
+  cam.rotation.order='YXZ'
+  cam.rotation.y=Math.atan2(-aim.x,-aim.z)*blend
+  cam.rotation.x=T.MathUtils.lerp(-.103,Math.atan2(aim.y,Math.hypot(aim.x,aim.z)),blend)
+ }
+ impact(fall)
+ water.splash.set(fall?.x||0,fall?.z||0,fall?.wet??-1)
  const zone=climate(distance)
  for(let i=0;i<cascades.length;i++){
   const fall=cascades[i]
@@ -234,19 +297,21 @@ function render(now){
   fall.position.y=3.4*fall.scale.y
   fall.material.uniforms.t.value=t
  }
- drawBanks(distance)
+ drawBanks(distance,t,run)
+ const filtered=.5+.29*sin(distance*.39+t*.3)+.21*cos(distance*.83)
+ const brightness=.94+.22*filtered-.13*zone.forest
+ sun.position.set(-16+4*sin(distance*.033),24-11*zone.lake,-19+6*cos(distance*.049))
+ sun.intensity=2.42+filtered*.77+zone.lake*.55
+ fill.intensity=1.36+filtered*.33-.26*zone.forest
+ fill.color.set(0xfffbe5).lerp(new T.Color(0xffdabc),zone.lake)
  drawSky(cam,distance,zone)
  sun.color.set(0xfff4dc).lerp(new T.Color(0xffad65),zone.lake)
  scene.fog.color.set(0xc2ddcc).lerp(new T.Color(0xffcfaa),zone.lake)
  scene.fog.density=.017+.009*zone.forest-.006*zone.lake
- bird.position.y=menu?3.54+.055*sin(t*2.4):y
+ bird.position.set(fall?.x||0,menu?3.54+.055*sin(t*2.4):y,fall?.z||0)
  bird.scale.setScalar(menu?Math.min(1,aspect*1.32):Math.min(.78,aspect*1.02))
- bird.rotation.set(menu?.07:.032*v,menu?.14*sin(t*1.5):0,.04*sin(t*2))
- const stroke=t-lastFlap
- for(const w of wings){
-  w.rotation.z=menu?.32+.24*sin(t*3):.22+.16*sin(t*8)+.8*Math.exp(-4*stroke)*cos(18*stroke)
-  w.userData.bend.value=menu?.10*cos(t*3):.36*Math.exp(-3*stroke)*sin(18*stroke)
- }
+ if(fall?.pipe)bird.scale.z*=1-.25*Math.exp(-14*fall.age)
+ pose(t,t-lastFlap,v,menu,frameTime,brightness,fall)
  for(let gate of gates){
   gate.position.x=sin(distance*.055)*Math.min(5,Math.max(0,-gate.position.z-2)**2*.004)
   gate.visible=!menu&&gate.position.z<3.8
@@ -255,6 +320,7 @@ function render(now){
  }
  water.update(t,distance,zone,gates)
  mirror.copy(cam);mirror.position.y*=-1;mirror.rotation.x*=-1
+ renderer.shadowMap.needsUpdate=true
  water.surface.visible=false;renderer.setRenderTarget(target);renderer.render(scene,mirror)
  water.surface.visible=true;renderer.setRenderTarget(null);renderer.render(scene,cam)
 }

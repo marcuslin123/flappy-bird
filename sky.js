@@ -1,9 +1,9 @@
 import * as T from 'three'
 export function horizon(scene,lagoon,atlas){
  const uniforms={biome:{value:new T.Vector4()},coast:{value:lagoon},views:{value:atlas},pan:{value:0}}
- const sky=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+ const sky=new T.Mesh(new T.PlaneGeometry(1.4,2),new T.ShaderMaterial({
   uniforms,
-  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  vertexShader:`varying vec2 v;void main(){v=(uv-.5)*vec2(1.4,2.)+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec2 v;uniform vec4 biome;uniform sampler2D coast,views;uniform float pan;
    void main(){
     float y=v.y-.5;float x=v.x+pan;
@@ -21,6 +21,7 @@ export function horizon(scene,lagoon,atlas){
   uniforms.pan.value=.047*Math.sin(d*.031)
   sky.scale.y=Math.max(115,cam.aspect*52)
   sky.scale.x=sky.scale.y*2.75
-  sky.position.y=cam.position.y-5
+  sky.rotation.y=cam.rotation.y
+  sky.position.set(cam.position.x-114*Math.sin(cam.rotation.y),cam.position.y-5,cam.position.z-114*Math.cos(cam.rotation.y))
  }
 }
