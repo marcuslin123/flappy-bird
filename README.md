@@ -10,4 +10,6 @@ Tap, click or press Space to flap. Pass between the green pipes to score. P paus
 
 Run `npm ci`, then `npm run build` to bundle flight.js into game.js. Serve the project with `python3 -m http.server` and open http://localhost:8000. Commit the bundle along with source changes for GitHub Pages.
 
-The bird, gates, rocks, water and cascades use Three.js geometry and shaders. The distant landscape and layered riverbank textures are AI-generated. Sound effects use Web Audio. License files for Three.js and Barlow Condensed are included.
+Flight progresses through rainforest, waterfall gorge, alpine lake and coastal lagoon. The landscape cycles every 420 world units. Each new gate changes both elevation and clearance.
+
+The bird, gates, riverbanks, trees, water and cascades use Three.js geometry and shaders. Distant landscapes and the textures for feathers and leaves are AI-generated. Sound effects use Web Audio. License files for Three.js and Barlow Condensed are included.
